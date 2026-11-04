@@ -29,7 +29,7 @@ from mobile.server import active_proxy
 
 
 APP_NAME = "VideoGrab"
-APP_VERSION = "2.3.2"
+APP_VERSION = "2.3.3"
 
 
 def bundled_path(*parts: str) -> Path:
@@ -127,7 +127,7 @@ TEXT = {
         "browser_edge": "Microsoft Edge",
         "browser_chrome": "Google Chrome",
         "browser_tip_title": "什么时候需要使用？",
-        "browser_tip": "遇到仅登录可见、年龄验证或个人订阅内容时，选择已登录的浏览器。浏览器数据只在本机读取。建议先关闭对应浏览器再开始解析。",
+        "browser_tip": "请在普通浏览器中亲自登录 YouTube。选择 Firefox 可保留正在使用的 Edge；若读取失败，仅关闭所选浏览器后重试。Edge / Chrome 可能受数据库锁定或加密限制。不会自动关闭任何浏览器；不使用调试登录窗口。",
         "use_this_browser": "使用此浏览器",
         "selected": "已选择",
         "history_title": "下载历史",
@@ -240,7 +240,7 @@ TEXT = {
         "browser_edge": "Microsoft Edge",
         "browser_chrome": "Google Chrome",
         "browser_tip_title": "When should I use this?",
-        "browser_tip": "Select a signed-in browser for login-only, age-gated, or subscribed content. Browser data is read locally. Close that browser before analyzing for the best result.",
+        "browser_tip": "Sign in to YouTube yourself in a normal browser. Choose Firefox to keep using Edge; if cookie reading fails, close only the selected browser and retry. Edge / Chrome may block access through database locks or encryption. No browser is closed automatically; no debugging sign-in window is used.",
         "use_this_browser": "Use this browser",
         "selected": "Selected",
         "history_title": "Download history",
@@ -326,7 +326,7 @@ TEXT["zh"].update({
     "proxy_title": "网络代理",
     "proxy_help": "YouTube 提示验证时，填写本机代理地址；留空则直连。",
     "proxy_error": "代理地址格式不正确，例如 http://127.0.0.1:7897",
-    "youtube_bot_error": "YouTube 要求验证当前网络。请在“设置 → 网络代理”填写正在运行的代理地址，再重新解析；也可使用已登录的浏览器状态。",
+    "youtube_bot_error": "YouTube 要求登录或验证当前网络。请先在普通 Firefox 中登录 YouTube，再在“浏览器”页选择 Firefox 重试；若仍失败，仅关闭 Firefox 后重试，Edge 无需关闭。网络可直连时，代理应留空。登录状态不能保证解除网站限制。",
     "proxy_offline_error": "设置的本机代理目前没有运行。请先启动代理，再重新解析 YouTube 链接。",
 })
 TEXT["en"].update({
@@ -354,7 +354,7 @@ TEXT["en"].update({
     "proxy_title": "Network proxy",
     "proxy_help": "Enter a running proxy address when YouTube requests verification; leave blank for a direct connection.",
     "proxy_error": "Invalid proxy address. Example: http://127.0.0.1:7897",
-    "youtube_bot_error": "YouTube is asking this network to verify itself. Set a working proxy under Settings → Network proxy and retry, or use a signed-in browser session.",
+    "youtube_bot_error": "YouTube requires sign-in or network verification. Sign in through normal Firefox, select Firefox on the Browser page and retry. If reading fails, close only Firefox; Edge can stay open. Leave the proxy blank on a direct network. A signed-in session does not guarantee access.",
     "proxy_offline_error": "The configured local proxy is not running. Start it, then retry the YouTube link.",
 })
 
@@ -1033,11 +1033,11 @@ class VideoGrabApp:
         self._page_heading(self.t("browser_title"), self.t("browser_subtitle"))
         cards = ctk.CTkFrame(self.page_host, fg_color="transparent")
         cards.pack(fill="x")
-        cards.grid_columnconfigure((0, 1), weight=1, uniform="browser")
-        for column, (browser_key, name, mark) in enumerate((("edge", "Microsoft Edge", "e"), ("chrome", "Google Chrome", "G"))):
+        cards.grid_columnconfigure((0, 1, 2), weight=1, uniform="browser")
+        for column, (browser_key, name, mark) in enumerate((("edge", "Microsoft Edge", "e"), ("chrome", "Google Chrome", "G"), ("firefox", "Mozilla Firefox", "F"))):
             selected = self.settings_data.get("browser") == browser_key
             card = self._card(cards, border_color=self.ACCENT if selected else self.BORDER, border_width=2 if selected else 1)
-            card.grid(row=0, column=column, sticky="nsew", padx=(0, 7) if column == 0 else (7, 0))
+            card.grid(row=0, column=column, sticky="nsew", padx=(0 if column == 0 else 7, 0 if column == 2 else 7))
             ctk.CTkLabel(card, text="", image=self.icons.get("browser", "#FFFFFF", 25), fg_color=self.ACCENT if browser_key == "edge" else self.BLUE, width=46, height=46, corner_radius=23).pack(anchor="w", padx=18, pady=(18, 10))
             ctk.CTkLabel(card, text=name, text_color=self.TEXT_COLOR, font=self._font(15, "bold")).pack(anchor="w", padx=18)
             ctk.CTkLabel(card, text=self.t("browser_session_help"), text_color=self.MUTED, font=self._font(10)).pack(anchor="w", padx=18, pady=(4, 14))
@@ -1196,7 +1196,7 @@ class VideoGrabApp:
         return {label: key for key, label in QUALITY_LABELS[self.language].items()}
 
     def _browser_labels(self) -> dict[str, str]:
-        return {"": self.t("browser_none"), "edge": "Microsoft Edge", "chrome": "Google Chrome"}
+        return {"": self.t("browser_none"), "edge": "Microsoft Edge", "chrome": "Google Chrome", "firefox": "Mozilla Firefox"}
 
     def _filename_labels(self) -> dict[str, str]:
         return {"title_id": self.t("filename_title_id"), "title": self.t("filename_title"), "source_title": self.t("filename_source_title")}
@@ -1307,7 +1307,7 @@ class VideoGrabApp:
 
     def _selected_browser(self) -> str | None:
         value = self.settings_data.get("browser")
-        return value if value in ("edge", "chrome") else None
+        return value if value in ("edge", "chrome", "firefox") else None
 
     def analyze(self) -> None:
         url = self.url.get().strip()
@@ -1398,7 +1398,7 @@ class VideoGrabApp:
             options["ffmpeg_location"] = str(ffmpeg)
         if node.exists():
             options["js_runtimes"] = {"node": {"path": str(node)}}
-        if browser:
+        if browser in ("edge", "chrome", "firefox"):
             options["cookiesfrombrowser"] = (browser,)
         proxy = active_proxy(str(self.settings_data.get("proxy", "")))
         if proxy:

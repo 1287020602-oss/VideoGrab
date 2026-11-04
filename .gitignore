@@ -6,6 +6,7 @@
 !/README.md
 !/CHANGELOG.md
 !/.github/
+!/docs/
 !/requirements-lock.txt
 !/work/
 /work/*
@@ -19,6 +20,7 @@
 !/work/publish_release.ps1
 !/work/vendor-sha256.json
 !/work/test_videograb.py
+!/work/test_publish_release.ps1
 !/outputs/
 /outputs/*
 !/outputs/VideoGrab/
@@ -39,3 +41,4 @@ settings.json
 history.json
 pairing-token.txt
 public-cache/
+youtube-session/

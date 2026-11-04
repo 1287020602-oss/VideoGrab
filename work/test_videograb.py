@@ -37,6 +37,20 @@ def test_helpers():
     assert module.VideoGrabApp.default_settings()["font_scale"] == 100
 
 
+def test_firefox_session_source():
+    app = make_app()
+    app.settings_data["browser"] = "firefox"
+    assert app._selected_browser() == "firefox"
+    assert app._base_options(app._selected_browser())["cookiesfrombrowser"] == ("firefox",)
+    assert app._browser_labels()["firefox"] == "Mozilla Firefox"
+    assert app._base_options("edge")["cookiesfrombrowser"] == ("edge",)
+    assert app._base_options("chrome")["cookiesfrombrowser"] == ("chrome",)
+    for unsupported in ("youtube", "unknown", ""):
+        app.settings_data["browser"] = unsupported
+        assert app._selected_browser() is None
+        assert "cookiesfrombrowser" not in app._base_options(app._selected_browser())
+
+
 def test_icon_system():
     icon_module_path = APP_PATH.with_name("iconset.py")
     icon_spec = importlib.util.spec_from_file_location("videograb_icons", icon_module_path)
@@ -112,6 +126,7 @@ def test_font_scale_persistence():
 
 if __name__ == "__main__":
     test_helpers()
+    test_firefox_session_source()
     test_icon_system()
     test_download_pipeline()
     test_font_scale_persistence()

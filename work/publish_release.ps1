@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')][string]$Repository,
     [switch]$SkipBuild,
+    [switch]$Prerelease,
     [ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9_.-]+)?$')][string]$ReleaseTag,
     [ValidateSet('PUBLIC', 'PRIVATE')][string]$ExpectedVisibility = 'PUBLIC'
 )
@@ -74,6 +75,10 @@ try {
         $Digest = 'sha256:' + (Get-FileHash -LiteralPath $File.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($Asset.Count -ne 1 -or $Asset[0].size -ne $File.Length -or $Asset[0].digest -ne $Digest) { throw "Remote artifact verification failed: $Name. Release remains draft." }
     }
-    Invoke-Gh @('release', 'edit', $Tag, '--repo', $Repository, '--draft=false', '--latest') | Out-Host
+    if ($Prerelease) {
+        Invoke-Gh @('release', 'edit', $Tag, '--repo', $Repository, '--draft=false', '--prerelease', '--latest=false') | Out-Host
+    } else {
+        Invoke-Gh @('release', 'edit', $Tag, '--repo', $Repository, '--draft=false', '--latest') | Out-Host
+    }
     Invoke-Gh @('release', 'view', $Tag, '--repo', $Repository, '--json', 'url,isDraft')
 } finally { Pop-Location }

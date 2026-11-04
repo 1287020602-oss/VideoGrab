@@ -25,6 +25,7 @@ $InstallerVersion = [regex]::Match((Get-Content $InstallerScript -Raw), '#define
 if ($MobileVersion -ne $Version -or $InstallerVersion -ne $Version) { throw "Desktop, mobile and installer versions must match." }
 & $Python (Join-Path $ProjectRoot "work\test_videograb.py")
 if ($LASTEXITCODE -ne 0) { throw "Core tests failed." }
+& (Join-Path $PSScriptRoot 'test_publish_release.ps1')
 
 foreach ($Target in @($BuildDir, $DistDir)) {
     $FullTarget = [System.IO.Path]::GetFullPath($Target)
