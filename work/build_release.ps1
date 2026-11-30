@@ -25,6 +25,8 @@ $InstallerVersion = [regex]::Match((Get-Content $InstallerScript -Raw), '#define
 if ($MobileVersion -ne $Version -or $InstallerVersion -ne $Version) { throw "Desktop, mobile and installer versions must match." }
 & $Python (Join-Path $ProjectRoot "work\test_videograb.py")
 if ($LASTEXITCODE -ne 0) { throw "Core tests failed." }
+& $Python (Join-Path $PSScriptRoot 'test_youtube_login.py')
+if ($LASTEXITCODE -ne 0) { throw "YouTube login file tests failed." }
 & (Join-Path $PSScriptRoot 'test_publish_release.ps1')
 
 foreach ($Target in @($BuildDir, $DistDir)) {
@@ -43,6 +45,16 @@ New-Item -ItemType Directory -Force -Path $ReleaseDir | Out-Null
 & $Python -m PyInstaller --noconfirm --clean --distpath $DistDir --workpath $BuildDir $Spec
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed with exit code $LASTEXITCODE"
+}
+
+$PreviousDataDir = $env:VIDEOGRAB_DATA_DIR
+try {
+    $env:VIDEOGRAB_DATA_DIR = Join-Path $BuildDir "smoke-data"
+    $Smoke = Start-Process -FilePath (Join-Path $DistDir "VideoGrab\VideoGrab.exe") -ArgumentList "--smoke-test" -WindowStyle Hidden -Wait -PassThru
+    if ($Smoke.ExitCode -ne 0) { throw "Frozen app smoke test failed: $($Smoke.ExitCode)" }
+    Write-Output "Packaged desktop and TLS initialization smoke test passed."
+} finally {
+    $env:VIDEOGRAB_DATA_DIR = $PreviousDataDir
 }
 
 if (Test-Path -LiteralPath $PortableZip) {

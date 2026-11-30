@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
+import ssl
 
 from PyInstaller.utils.hooks import collect_all
 
@@ -14,6 +15,10 @@ datas = [
     (str(SOURCE / "README.txt"), "."),
     (str(SOURCE / "THIRD_PARTY_NOTICES.txt"), "."),
 ]
+# This build runtime may require its CA rejection list next to the frozen ssl module.
+rejected_cas = Path(ssl.__file__).with_name("codex-rejected-cas.pem")
+if rejected_cas.is_file():
+    datas.append((str(rejected_cas), "."))
 binaries = [
     (str(SOURCE / "vendor" / "ffmpeg.exe"), "vendor"),
     (str(SOURCE / "vendor" / "node.exe"), "vendor"),

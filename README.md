@@ -2,7 +2,7 @@
 
 粘贴链接，保存视频、封面和 MP3。一个简洁的 Windows 本地媒体下载工具，支持中英文界面、字号调整和手机扫码访问。
 
-**当前测试版本：2.3.3（beta.1）· Windows 10 / 11 x64；公开稳定版以 Releases 为准。YouTube 真实下载尚待用户验证。**
+**当前版本：2.3.4 · Windows 10 / 11 x64。已实测打包环境下的 YouTube 720p 完整下载，4K 整段下载未验证通过。**
 
 [下载最新版本](https://github.com/1287020602-oss/VideoGrab/releases/latest) · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/1287020602-oss/VideoGrab/issues/new/choose)
 
@@ -17,6 +17,7 @@
 | 视频解析 | 查看标题、来源、时长和可用格式 |
 | 本机管理 | 自选保存位置、命名方式，并查看下载历史 |
 | 浏览器登录状态 | 可选择本机已登录的 Edge / Chrome / Firefox，供自己有权限访问的内容使用；Firefox 可与日常 Edge 分开使用 |
+| Edge YouTube 登录导入 | 正常 Edge 登录后导入仅含 YouTube 的 Netscape 文件，无需关闭 Edge，不读取被锁数据库；仅桌面使用 |
 | 网络代理 | 设置已有代理服务的地址，适应自己的网络环境；软件不提供代理服务 |
 | 中英文界面 | 中文 / English 切换，选择会保存在本机 |
 | 字号调整 | 90%、100%、115%、130% 四档字号；Windows 使用微软雅黑 UI |
@@ -39,11 +40,13 @@
 
 ## 持续更新与修复
 
-2.3.3 beta.1 更新下载引擎至 yt-dlp 2026.10.26，并增加普通 Firefox 登录状态来源。专用调试窗口已撤回：用户反馈 Google 提示浏览器不安全、拒绝登录，不能把它当作可靠登录方式，也不关闭安全保护来规避。
+2.3.4 更新下载引擎至 yt-dlp 2026.11.23，新增 Edge 的 YouTube 登录文件导入。Edge/Chrome 的数据库锁定、解密错误会显示正确的恢复路径，不再误报链接可能被删除。窗口标题显示当前版本，避免继续打开旧安装版。专用调试登录窗口仍不提供，不修改安全保护。
 
-测试方式：从 [Mozilla 官网](https://www.mozilla.org/firefox/new/) 安装 Firefox（如已有则无需重装），在普通 Firefox 窗口手动登录 YouTube 并确认视频能播放，再到 VideoGrab 的“浏览器”页选择 Mozilla Firefox，重新解析。若读取失败，仅关闭 Firefox 后重试；日常 Edge 可以一直开着。可直连外网时代理留空。软件不自动关闭浏览器、不索要账户密码、不把登录状态用于公开网页。
+Windows 打包现在保留构建 Python 所需的额外证书拒绝列表，并在生成安装包前对打包程序执行 TLS 初始化检查。此修复不关闭证书验证。
 
-**本版是供用户自行验收的测试包，不代表 YouTube 解析和下载已经恢复。** 登录状态有失效或账户风控风险，平台限制不能保证解除。不要上传 cookies 或浏览器数据。
+Edge 使用方法：在普通 Edge 中手动登录并确认目标视频可以播放，按照 [yt-dlp 官方说明](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies) 使用本地导出扩展仅导出 youtube.com 的 Netscape 格式 .txt 文件。在 VideoGrab“浏览器”页的 Microsoft Edge 卡片点击“导入 YouTube 登录文件”，然后重新解析。导入不复制文件，仅保存本机路径引用；任务只在内存中读取有效 YouTube 域 cookies，不回写源文件。文件上限 2 MB；其他网站、手机和公开网页不读取此文件。可直连外网时代理留空。文件相当于登录凭据，保存在安全的本机目录，勿上传、发送或放进同步盘；失效后需本人重新导出。
+
+用户已确认本机下载恢复。不同视频、网络和画质的可用性仍受平台影响，登录状态也可能失效。不要上传 cookies 或浏览器数据。
 
 **本项目将持续维护和迭代**，重点跟进视频平台接口变化、下载引擎更新、解析与下载故障、Windows 兼容性以及使用体验改进。
 
@@ -107,7 +110,7 @@ bootstrap 需要访问 Python 包源来安装锁定版本的依赖，并按 `wor
 powershell -ExecutionPolicy Bypass -File .\work\publish_release.ps1 -Repository "1287020602-oss/VideoGrab"
 ```
 
-脚本默认要求目标仓库为公开仓库，并检查 origin 一致。它构建产品包、导出完整源码依赖、推送当前提交与新版本标签，上传附件并校验远端大小和 SHA256，全部通过后才发布草稿；不会自动修改仓库可见性或提交无关修改。备份现有已验证安装包可加 `-SkipBuild`。本次测试包使用 `-ReleaseTag v2.3.3-beta.1 -Prerelease`，不会替换稳定版 Latest。
+脚本默认要求目标仓库为公开仓库，并检查 origin 一致。它构建产品包、导出完整源码依赖、推送当前提交与新版本标签，上传附件并校验远端大小和 SHA256，全部通过后才发布草稿；不会自动修改仓库可见性或提交无关修改。已有与提交一致且经过验证的安装包时可加 `-SkipBuild`；预发布可加 `-Prerelease`，不替换稳定版 Latest。
 
 私有派生仓库可明确传入 `-ExpectedVisibility PRIVATE`。同一产品版本仅更新维护工具时，可使用新的 `-ReleaseTag v2.3.2-public.1`；已有版本标签和正式发布附件不会被自动覆盖。
 

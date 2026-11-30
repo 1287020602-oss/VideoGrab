@@ -1,9 +1,9 @@
-VideoGrab 2.3.3 beta.1 媒体下载工具（测试版）
+VideoGrab 2.3.4 媒体下载工具
 =============================
 
 启动方式
 --------
-双击“Start VideoGrab.cmd”即可打开。
+安装版从 Windows 开始菜单打开 VideoGrab；便携版解压完整文件夹后，双击 VideoGrab.exe。
 
 基本使用
 --------
@@ -13,15 +13,15 @@ VideoGrab 2.3.3 beta.1 媒体下载工具（测试版）
 4. 可先点击“解析”查看标题、来源、时长与可用格式，也可以直接点击“下载所选内容”。
 5. 下载完成后，可在“历史记录”中打开保存位置。
 
-YouTube 测试方式（无需关闭日常 Edge）
+YouTube 登录文件使用方式（无需关闭日常 Edge）
 -------------------------------------
-1. 从 https://www.mozilla.org/firefox/new/ 安装普通 Firefox（已有则跳过）。
-2. 在普通 Firefox 中亲自登录 YouTube，确认目标视频能够正常播放。
-3. 在 VideoGrab“浏览器”页选择 Mozilla Firefox，然后重新解析和下载。
-4. 若登录状态读取失败，仅关闭 Firefox 后重试；日常 Edge 不用关闭。
+1. 在普通 Edge 中亲自登录 YouTube，确认目标视频能够正常播放，无需换浏览器。
+2. 参考 https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies ，用本地导出扩展仅导出 youtube.com 的 Netscape 格式 .txt 登录文件。
+3. 在 VideoGrab“浏览器”页 Microsoft Edge 卡片点击“导入 YouTube 登录文件”，选择该文件，然后重新解析和下载。
+4. 文件相当于登录凭据，保存于安全的本机目录（最大 2 MB）；不要发送给任何人，不要上传仓库或放入同步盘。软件仅保存路径，不复制、不回写文件，只将有效 YouTube cookies 用于桌面 YouTube HTTPS 请求。
 5. Wi-Fi 可直连外网时，在“设置”里将代理留空。
-6. 原候选版的专用调试窗口被 Google 拒绝登录，已从本测试包移除；不关闭安全保护。
-7. 下载引擎已更新，但真实 YouTube 下载尚未验收。此包供自行测试，不保证所有链接可用。
+6. 不读取被锁的 Edge 数据库、不关闭浏览器、不提供调试登录、不调整安全保护；登录文件失效后需重新导出。手机及公开网页不使用此文件。
+7. 已验证 YouTube 720p 完整下载和播放；4K 能解析，但完整下载未验证通过。并非所有链接、所有画质都可下载。
 8. 登录状态可能失效或触发账户风控。公开网页不读取浏览器登录状态，勿将 cookies、密码或浏览器数据上传仓库。
 
 中英文切换

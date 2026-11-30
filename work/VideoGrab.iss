@@ -1,5 +1,5 @@
 #define MyAppName "VideoGrab"
-#define MyAppVersion "2.3.3"
+#define MyAppVersion "2.3.4"
 #define MyAppPublisher "VideoGrab"
 #define MyAppExeName "VideoGrab.exe"
 
@@ -26,7 +26,7 @@ CloseApplications=yes
 RestartApplications=no
 UsePreviousAppDir=yes
 SetupLogging=yes
-VersionInfoVersion=2.3.3.0
+VersionInfoVersion=2.3.4.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=VideoGrab 安装程序
 VersionInfoProductName={#MyAppName}

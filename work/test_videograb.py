@@ -4,6 +4,7 @@ import os
 import queue
 import sys
 import threading
+import tempfile
 from pathlib import Path
 
 
@@ -49,6 +50,57 @@ def test_firefox_session_source():
         app.settings_data["browser"] = unsupported
         assert app._selected_browser() is None
         assert "cookiesfrombrowser" not in app._base_options(app._selected_browser())
+
+
+def test_edge_login_file_used_for_analysis_and_all_download_jobs():
+    app = make_app()
+    app.settings_data['browser'] = 'youtube_file'
+    assert app._selected_browser() == 'youtube_file'
+    assert 'cookiesfrombrowser' not in app._base_options(app._selected_browser())
+    import http.cookiejar
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / 'session.txt'
+        path.write_text('# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t2147483647\tLOGIN_INFO\ttest\n.youtube.com\tTRUE\t/\tTRUE\t2147483647\tSAPISID\ttest\n', encoding='utf-8')
+        app.settings_data['youtube_login_file'] = str(path)
+        calls = []
+
+        class FakeYDL:
+            def __init__(self, options):
+                assert 'cookiesfrombrowser' not in options
+                assert 'cookiefile' not in options
+                self.cookiejar = http.cookiejar.CookieJar()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def extract_info(self, url, download):
+                assert {cookie.name for cookie in self.cookiejar} == {'LOGIN_INFO', 'SAPISID'}
+                calls.append(download)
+                return {'title': 'QA', 'formats': []}
+
+        original = module.yt_dlp.YoutubeDL
+        module.yt_dlp.YoutubeDL = FakeYDL
+        try:
+            url = 'https://www.youtube.com/watch?v=test'
+            app._analyze_worker(url, 'youtube_file')
+            app._download_worker(url, Path(directory), 1080, True, True, True, 'youtube_file')
+            app._download_worker(url, Path(directory), 1080, False, True, False, 'youtube_file')
+        finally:
+            module.yt_dlp.YoutubeDL = original
+        events = list(app.events.queue)
+        assert not any(kind == 'error' for kind, _ in events), events
+        assert calls == [False, True, True, True]
+
+
+def test_cookie_database_error_has_edge_specific_guidance():
+    app = make_app()
+    for language, expected in (('zh', '导入'), ('en', 'import')):
+        app.language = language
+        message = app._friendly_error(RuntimeError('Could not copy Chrome cookie database. See https://github.com/yt-dlp/yt-dlp/issues/7271 for more info'))
+        assert 'Edge' in message and expected in message.lower(), message
 
 
 def test_icon_system():
@@ -127,6 +179,8 @@ def test_font_scale_persistence():
 if __name__ == "__main__":
     test_helpers()
     test_firefox_session_source()
+    test_edge_login_file_used_for_analysis_and_all_download_jobs()
+    test_cookie_database_error_has_edge_specific_guidance()
     test_icon_system()
     test_download_pipeline()
     test_font_scale_persistence()

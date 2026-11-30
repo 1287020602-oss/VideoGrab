@@ -20,6 +20,7 @@
 !/work/publish_release.ps1
 !/work/vendor-sha256.json
 !/work/test_videograb.py
+!/work/test_youtube_login.py
 !/work/test_publish_release.ps1
 !/outputs/
 /outputs/*
@@ -27,6 +28,7 @@
 /outputs/VideoGrab/*
 !/outputs/VideoGrab/app.py
 !/outputs/VideoGrab/iconset.py
+!/outputs/VideoGrab/youtube_login.py
 !/outputs/VideoGrab/README.txt
 !/outputs/VideoGrab/UPGRADING.txt
 !/outputs/VideoGrab/THIRD_PARTY_NOTICES.txt

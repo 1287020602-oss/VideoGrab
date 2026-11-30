@@ -26,7 +26,7 @@ import yt_dlp
 
 
 APP_NAME = "VideoGrab Mobile"
-APP_VERSION = "2.3.3"
+APP_VERSION = "2.3.4"
 HOST = "0.0.0.0"
 DEFAULT_PORT = 8765
 MAX_BODY = 64 * 1024

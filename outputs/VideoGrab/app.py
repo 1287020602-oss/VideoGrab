@@ -20,6 +20,7 @@ import yt_dlp
 from PIL import Image, ImageOps
 
 from iconset import IconFactory
+from youtube_login import LoginFileError, attach_login, load_login
 from mobile.server import DEFAULT_PORT as MOBILE_PORT
 from mobile.server import HOST as MOBILE_HOST
 from mobile.server import Server as MobileServer
@@ -29,7 +30,7 @@ from mobile.server import active_proxy
 
 
 APP_NAME = "VideoGrab"
-APP_VERSION = "2.3.3"
+APP_VERSION = "2.3.4"
 
 
 def bundled_path(*parts: str) -> Path:
@@ -326,7 +327,14 @@ TEXT["zh"].update({
     "proxy_title": "网络代理",
     "proxy_help": "YouTube 提示验证时，填写本机代理地址；留空则直连。",
     "proxy_error": "代理地址格式不正确，例如 http://127.0.0.1:7897",
-    "youtube_bot_error": "YouTube 要求登录或验证当前网络。请先在普通 Firefox 中登录 YouTube，再在“浏览器”页选择 Firefox 重试；若仍失败，仅关闭 Firefox 后重试，Edge 无需关闭。网络可直连时，代理应留空。登录状态不能保证解除网站限制。",
+    "youtube_bot_error": "YouTube 要求登录或验证当前网络。请在普通 Edge 中完成登录和网站验证，再在“浏览器”页导入仅含 YouTube 的登录文件。网络可直连时代理留空。导入后仍可能受网站限制，登录文件失效需重新导出。",
+    "youtube_file": "Edge / YouTube 登录文件",
+    "youtube_import": "导入 YouTube 登录文件",
+    "youtube_file_help": "继续使用 Edge，无需关闭：在普通 Edge 中正常登录 YouTube，用支持 Netscape 格式的扩展仅导出 youtube.com 登录文件，再点击上方 Edge 卡片导入。文件相当于登录凭据，只保留在本机安全位置，勿发送给任何人。仅桌面 YouTube HTTPS 任务使用；手机和公开网页不使用。",
+    "youtube_file_selected": "已选择登录文件（仅本机 YouTube）",
+    "youtube_file_error": "登录文件无效、已过期或未包含 YouTube 登录状态。请在 Edge 正常登录后，仅导出 youtube.com 的 Netscape 格式 .txt 文件并重新导入（最大 2 MB）。不要把文件发给任何人。",
+    "cookie_database_error": "Edge / Chrome 的登录数据库被占用或无法解密，并非视频已删除。无需关闭 Edge：请在“浏览器”页使用“导入 YouTube 登录文件”。这是本机文件导入，不会解锁数据库或修改浏览器安全设置。",
+    "youtube_export_help": "查看官方导出说明",
     "proxy_offline_error": "设置的本机代理目前没有运行。请先启动代理，再重新解析 YouTube 链接。",
 })
 TEXT["en"].update({
@@ -354,7 +362,14 @@ TEXT["en"].update({
     "proxy_title": "Network proxy",
     "proxy_help": "Enter a running proxy address when YouTube requests verification; leave blank for a direct connection.",
     "proxy_error": "Invalid proxy address. Example: http://127.0.0.1:7897",
-    "youtube_bot_error": "YouTube requires sign-in or network verification. Sign in through normal Firefox, select Firefox on the Browser page and retry. If reading fails, close only Firefox; Edge can stay open. Leave the proxy blank on a direct network. A signed-in session does not guarantee access.",
+    "youtube_bot_error": "YouTube requires sign-in or network verification. Complete these yourself in normal Edge, then import a YouTube-only login file on the Browser page. Leave the proxy blank on a direct network. Access is not guaranteed; export again if the session expires.",
+    "youtube_file": "Edge / YouTube login file",
+    "youtube_import": "Import YouTube login file",
+    "youtube_file_help": "Keep using Edge: sign in to YouTube normally, export only youtube.com cookies with a Netscape-format extension, then import using the Edge card above. This file grants account access: keep it in a safe local folder and never share it. Only desktop YouTube HTTPS jobs use it; mobile and public websites do not.",
+    "youtube_file_selected": "Login file selected (local YouTube only)",
+    "youtube_file_error": "Invalid, expired or unsigned-in login file. Sign in through Edge, export only youtube.com in Netscape .txt format and import again (maximum 2 MB). Never share this file.",
+    "cookie_database_error": "Edge / Chrome's login database is locked or cannot be decrypted; this does not mean the video was deleted. Keep Edge open and use Import YouTube login file on the Browser page. No database unlocking or browser security changes are performed.",
+    "youtube_export_help": "Official export instructions",
     "proxy_offline_error": "The configured local proxy is not running. Start it, then retry the YouTube link.",
 })
 
@@ -381,7 +396,7 @@ class VideoGrabApp:
 
     def __init__(self, root: ctk.CTk) -> None:
         self.root = root
-        self.root.title(APP_NAME)
+        self.root.title(f"{APP_NAME} {APP_VERSION}")
         self.root.geometry("1320x820")
         self.root.minsize(1080, 700)
         self.root.configure(fg_color=self.BG)
@@ -1035,13 +1050,19 @@ class VideoGrabApp:
         cards.pack(fill="x")
         cards.grid_columnconfigure((0, 1, 2), weight=1, uniform="browser")
         for column, (browser_key, name, mark) in enumerate((("edge", "Microsoft Edge", "e"), ("chrome", "Google Chrome", "G"), ("firefox", "Mozilla Firefox", "F"))):
-            selected = self.settings_data.get("browser") == browser_key
+            selected = self.settings_data.get("browser") == browser_key or (browser_key == "edge" and self.settings_data.get("browser") == "youtube_file")
             card = self._card(cards, border_color=self.ACCENT if selected else self.BORDER, border_width=2 if selected else 1)
             card.grid(row=0, column=column, sticky="nsew", padx=(0 if column == 0 else 7, 0 if column == 2 else 7))
             ctk.CTkLabel(card, text="", image=self.icons.get("browser", "#FFFFFF", 25), fg_color=self.ACCENT if browser_key == "edge" else self.BLUE, width=46, height=46, corner_radius=23).pack(anchor="w", padx=18, pady=(18, 10))
             ctk.CTkLabel(card, text=name, text_color=self.TEXT_COLOR, font=self._font(15, "bold")).pack(anchor="w", padx=18)
             ctk.CTkLabel(card, text=self.t("browser_session_help"), text_color=self.MUTED, font=self._font(10)).pack(anchor="w", padx=18, pady=(4, 14))
-            ctk.CTkButton(card, text=self.t("selected") if selected else self.t("use_this_browser"), command=lambda key=browser_key: self._select_browser(key), height=38, corner_radius=8, fg_color=self.ACCENT if selected else self.SURFACE, hover_color=self.ACCENT_HOVER if selected else "#F0ECE5", border_width=0 if selected else 1, border_color=self.BORDER, text_color="white" if selected else self.TEXT_COLOR, font=self._font(10, "bold")).pack(fill="x", padx=18, pady=(0, 18))
+            ctk.CTkButton(card, text=self.t("youtube_import") if browser_key == "edge" else (self.t("selected") if selected else self.t("use_this_browser")), command=self.import_youtube_login if browser_key == "edge" else lambda key=browser_key: self._select_browser(key), height=38, corner_radius=8, fg_color=self.ACCENT if selected else self.SURFACE, hover_color=self.ACCENT_HOVER if selected else "#F0ECE5", border_width=0 if selected else 1, border_color=self.BORDER, text_color="white" if selected else self.TEXT_COLOR, font=self._font(10, "bold")).pack(fill="x", padx=18, pady=(0, 18))
+
+        login = self._card(self.page_host)
+        login.pack(fill="x", pady=(16, 0))
+        ctk.CTkLabel(login, text=self.t("youtube_file_selected") if self.settings_data.get("browser") == "youtube_file" else self.t("youtube_file"), text_color=self.TEXT_COLOR, font=self._font(12, "bold")).pack(anchor="w", padx=18, pady=(14, 5))
+        ctk.CTkLabel(login, text=self.t("youtube_file_help"), text_color=self.MUTED, font=self._font(10), wraplength=850, justify="left").pack(anchor="w", padx=18)
+        ctk.CTkButton(login, text=self.t("youtube_export_help"), command=lambda: webbrowser.open("https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies"), height=32, font=self._font(10)).pack(anchor="w", padx=18, pady=12)
 
         tip = self._card(self.page_host, fg_color="#EFF5FF", border_color="#BDD2FF")
         tip.pack(fill="x", pady=(16, 0))
@@ -1196,7 +1217,7 @@ class VideoGrabApp:
         return {label: key for key, label in QUALITY_LABELS[self.language].items()}
 
     def _browser_labels(self) -> dict[str, str]:
-        return {"": self.t("browser_none"), "edge": "Microsoft Edge", "chrome": "Google Chrome", "firefox": "Mozilla Firefox"}
+        return {"": self.t("browser_none"), "edge": "Microsoft Edge", "chrome": "Google Chrome", "firefox": "Mozilla Firefox", "youtube_file": self.t("youtube_file")}
 
     def _filename_labels(self) -> dict[str, str]:
         return {"title_id": self.t("filename_title_id"), "title": self.t("filename_title"), "source_title": self.t("filename_source_title")}
@@ -1294,6 +1315,18 @@ class VideoGrabApp:
     def open_browser(self) -> None:
         webbrowser.open("https://www.youtube.com/")
 
+    def import_youtube_login(self) -> None:
+        filename = filedialog.askopenfilename(title=self.t("youtube_import"), filetypes=[("Netscape text", "*.txt")])
+        if not filename:
+            return
+        try:
+            load_login(Path(filename))
+        except LoginFileError:
+            messagebox.showerror(APP_NAME, self.t("youtube_file_error"))
+            return
+        self.settings_data["youtube_login_file"] = filename
+        self._select_browser("youtube_file")
+
     def clear_history(self) -> None:
         if self.history_data and not messagebox.askyesno(APP_NAME, self.t("confirm_clear")):
             return
@@ -1307,7 +1340,7 @@ class VideoGrabApp:
 
     def _selected_browser(self) -> str | None:
         value = self.settings_data.get("browser")
-        return value if value in ("edge", "chrome", "firefox") else None
+        return value if value in ("edge", "chrome", "firefox", "youtube_file") else None
 
     def analyze(self) -> None:
         url = self.url.get().strip()
@@ -1428,6 +1461,8 @@ class VideoGrabApp:
     def _analyze_worker(self, url: str, browser: str | None) -> None:
         try:
             with yt_dlp.YoutubeDL(self._base_options(browser)) as ydl:
+                if browser == "youtube_file":
+                    attach_login(ydl.cookiejar, Path(self.settings_data.get("youtube_login_file") or ""), url)
                 info = ydl.extract_info(url, download=False)
             count, labels = self._format_summary(info)
             summary = {
@@ -1507,6 +1542,8 @@ class VideoGrabApp:
                     raise RuntimeError("cancelled")
                 self.events.put(("status", self.t("processing", phase=phase)))
                 with yt_dlp.YoutubeDL(options) as ydl:
+                    if browser == "youtube_file":
+                        attach_login(ydl.cookiejar, Path(self.settings_data.get("youtube_login_file") or ""), url)
                     info = ydl.extract_info(url, download=True)
                 self.events.put(("progress", ((current_job + 1) / max(job_count, 1)) * 100))
             if info is None:
@@ -1529,7 +1566,11 @@ class VideoGrabApp:
             self.events.put(("done", None))
 
     def _friendly_error(self, exc: Exception) -> str:
+        if isinstance(exc, LoginFileError):
+            return self.t("youtube_file_error")
         detail = str(exc).replace("ERROR:", "").strip()
+        if ("could not copy" in detail.lower() and "cookie database" in detail.lower()) or ("cookie" in detail.lower() and ("dpapi" in detail.lower() or "failed to decrypt" in detail.lower())):
+            return self.t("cookie_database_error")
         if "sign in to confirm" in detail.lower() and "not a bot" in detail.lower():
             if self.settings_data.get("proxy") and not active_proxy(str(self.settings_data["proxy"])):
                 return self.t("proxy_offline_error")
@@ -1603,6 +1644,9 @@ class VideoGrabApp:
 
 
 def main() -> None:
+    if "--smoke-test" in sys.argv:
+        import ssl
+        ssl.create_default_context()
     ctk.set_appearance_mode("light")
     ctk.set_default_color_theme("blue")
     ctk.set_widget_scaling(0.92)
