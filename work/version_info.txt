@@ -1,7 +1,7 @@
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(2, 3, 4, 0),
-    prodvers=(2, 3, 4, 0),
+    filevers=(2, 3, 8, 0),
+    prodvers=(2, 3, 8, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -16,12 +16,12 @@ VSVersionInfo(
         [
           StringStruct('CompanyName', 'VideoGrab'),
           StringStruct('FileDescription', 'VideoGrab 本地媒体下载工具'),
-          StringStruct('FileVersion', '2.3.4.0'),
+          StringStruct('FileVersion', '2.3.8.0'),
           StringStruct('InternalName', 'VideoGrab'),
           StringStruct('LegalCopyright', 'Copyright © 2026 VideoGrab'),
           StringStruct('OriginalFilename', 'VideoGrab.exe'),
           StringStruct('ProductName', 'VideoGrab'),
-          StringStruct('ProductVersion', '2.3.4.0')
+          StringStruct('ProductVersion', '2.3.8.0')
         ]
       )
     ]),

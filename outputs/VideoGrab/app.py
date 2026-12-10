@@ -11,7 +11,8 @@ import threading
 import webbrowser
 from datetime import datetime
 from pathlib import Path
-from tkinter import filedialog, messagebox
+from tkinter import TclError, filedialog, messagebox
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 import customtkinter as ctk
@@ -20,7 +21,8 @@ import yt_dlp
 from PIL import Image, ImageOps
 
 from iconset import IconFactory
-from youtube_login import LoginFileError, attach_login, load_login
+from page_media import MAX_PAGE_CHARS, instagram_shortcode, page_videos, save_page_video
+from youtube_login import LoginFileError, LoginFileMissingError, attach_login, load_login
 from mobile.server import DEFAULT_PORT as MOBILE_PORT
 from mobile.server import HOST as MOBILE_HOST
 from mobile.server import Server as MobileServer
@@ -30,7 +32,7 @@ from mobile.server import active_proxy
 
 
 APP_NAME = "VideoGrab"
-APP_VERSION = "2.3.4"
+APP_VERSION = "2.3.8"
 
 
 def bundled_path(*parts: str) -> Path:
@@ -333,6 +335,23 @@ TEXT["zh"].update({
     "youtube_file_help": "继续使用 Edge，无需关闭：在普通 Edge 中正常登录 YouTube，用支持 Netscape 格式的扩展仅导出 youtube.com 登录文件，再点击上方 Edge 卡片导入。文件相当于登录凭据，只保留在本机安全位置，勿发送给任何人。仅桌面 YouTube HTTPS 任务使用；手机和公开网页不使用。",
     "youtube_file_selected": "已选择登录文件（仅本机 YouTube）",
     "youtube_file_error": "登录文件无效、已过期或未包含 YouTube 登录状态。请在 Edge 正常登录后，仅导出 youtube.com 的 Netscape 格式 .txt 文件并重新导入（最大 2 MB）。不要把文件发给任何人。",
+    "youtube_file_missing": "找不到原先导入的 YouTube 登录文件。如果该视频需要登录，请在“浏览器”页重新导入。",
+    "youtube_guest_error": "{reason}\n\n已尝试无登录访问，但仍未成功：\n{detail}",
+    "page_import": "页面导入",
+    "page_import_help": "粘贴你有权保存的页面数据。导入 Instagram 已获授权的 HTML 或 JSON 时，请同时填写原 Reel 链接。原文仅在本机解析，不读取 Cookie，也不执行页面脚本。",
+    "page_import_reel_label": "Instagram Reel 链接（普通 HTML 可留空）",
+    "page_import_reel_invalid": "请填写这条视频的 Instagram Reel 页面链接。",
+    "page_import_reel_none": "这份数据里没有找到与该 Reel 匹配的完整 MP4。请确认链接和粘贴的数据来自同一条视频。",
+    "page_import_paste": "粘贴页面数据",
+    "page_import_preview": "已接收 {count:,} 个字符。这里只显示前段预览，识别时会读取全文。",
+    "page_import_clipboard_empty": "剪贴板中没有可粘贴的文本。",
+    "page_import_scan": "识别视频",
+    "page_import_download": "下载选中视频",
+    "page_import_none": "没有识别到明确声明的 MP4。若导入的是 Instagram 页面数据，请同时填写对应的 Reel 链接。",
+    "page_import_found": "找到 {count} 个资源。已清空原文；选好资源后开始下载。",
+    "page_import_too_large": "页面数据过大（最多 400 万字符）。",
+    "page_import_busy": "当前有任务运行，请等待完成或取消后再试。",
+    "page_import_failed": "没有保存视频：资源可能拒绝访问、不是完整的 MP4，或保存位置不可写。",
     "cookie_database_error": "Edge / Chrome 的登录数据库被占用或无法解密，并非视频已删除。无需关闭 Edge：请在“浏览器”页使用“导入 YouTube 登录文件”。这是本机文件导入，不会解锁数据库或修改浏览器安全设置。",
     "youtube_export_help": "查看官方导出说明",
     "proxy_offline_error": "设置的本机代理目前没有运行。请先启动代理，再重新解析 YouTube 链接。",
@@ -368,6 +387,23 @@ TEXT["en"].update({
     "youtube_file_help": "Keep using Edge: sign in to YouTube normally, export only youtube.com cookies with a Netscape-format extension, then import using the Edge card above. This file grants account access: keep it in a safe local folder and never share it. Only desktop YouTube HTTPS jobs use it; mobile and public websites do not.",
     "youtube_file_selected": "Login file selected (local YouTube only)",
     "youtube_file_error": "Invalid, expired or unsigned-in login file. Sign in through Edge, export only youtube.com in Netscape .txt format and import again (maximum 2 MB). Never share this file.",
+    "youtube_file_missing": "The selected YouTube login file is missing. If this video requires sign-in, re-import the file on the Browser page.",
+    "youtube_guest_error": "{reason}\n\nThe attempt without sign-in also failed:\n{detail}",
+    "page_import": "Import page",
+    "page_import_help": "Paste page data you are authorized to save from. For Instagram HTML or JSON, also enter the original Reel link. Parsing stays on this device; no cookies are read and no page scripts run.",
+    "page_import_reel_label": "Instagram Reel link (optional for ordinary HTML)",
+    "page_import_reel_invalid": "Enter the Instagram Reel page link for this video.",
+    "page_import_reel_none": "No complete MP4 matching that Reel was found. Check that the link and pasted data are for the same video.",
+    "page_import_paste": "Paste page data",
+    "page_import_preview": "Received {count:,} characters. Only a preview is shown; scanning uses the full text.",
+    "page_import_clipboard_empty": "The clipboard doesn't contain text to paste.",
+    "page_import_scan": "Find videos",
+    "page_import_download": "Download selection",
+    "page_import_none": "No explicitly declared MP4 was found. For Instagram page data, also enter the matching Reel link.",
+    "page_import_found": "{count} sources found. The pasted text was cleared. Select a source to download.",
+    "page_import_too_large": "The page is too large (limit: 4 million characters).",
+    "page_import_busy": "A task is running. Wait for it to finish or cancel it first.",
+    "page_import_failed": "The video was not saved. The source may be unavailable, the MP4 incomplete, or the folder unwritable.",
     "cookie_database_error": "Edge / Chrome's login database is locked or cannot be decrypted; this does not mean the video was deleted. Keep Edge open and use Import YouTube login file on the Browser page. No database unlocking or browser security changes are performed.",
     "youtube_export_help": "Official export instructions",
     "proxy_offline_error": "The configured local proxy is not running. Start it, then retry the YouTube link.",
@@ -379,6 +415,13 @@ QUALITY_LABELS = {
     "zh": {"best": "最佳画质", "2160": "4K (2160p)", "1440": "2K (1440p)", "1080": "1080p", "720": "720p", "480": "480p"},
     "en": {"best": "Best quality", "2160": "4K (2160p)", "1440": "2K (1440p)", "1080": "1080p", "720": "720p", "480": "480p"},
 }
+
+
+class GuestFallbackError(Exception):
+    def __init__(self, login_error: LoginFileError, download_error: yt_dlp.utils.DownloadError):
+        self.login_error = login_error
+        self.download_error = download_error
+        super().__init__(str(download_error))
 
 
 class VideoGrabApp:
@@ -904,7 +947,7 @@ class VideoGrabApp:
             ctk.CTkButton(row, text=action[0], command=action[1], width=112, height=36, corner_radius=8, fg_color=self.SURFACE, hover_color="#F0ECE5", border_width=1, border_color=self.BORDER, text_color=self.TEXT_COLOR, font=self._font(10)).pack(side="right", pady=5)
 
     def _build_download_page(self) -> None:
-        self._page_heading(self.t("download_title"), self.t("download_subtitle"))
+        self._page_heading(self.t("download_title"), self.t("download_subtitle"), (self.t("page_import"), self.open_page_import))
 
         url_card = self._card(self.page_host)
         url_card.pack(fill="x", pady=(0, 12))
@@ -1354,6 +1397,168 @@ class VideoGrabApp:
             self._render_analysis_panel()
         self._start_worker("analyze", self._analyze_worker, url, self._selected_browser())
 
+    def open_page_import(self) -> None:
+        current = getattr(self, "page_import_popup", None)
+        style = (self.language, self.settings_data.get("font_scale", 100))
+        if current is not None and current.winfo_exists():
+            if self._page_import_style == style:
+                self._show_page_import()
+                return
+            current.destroy()
+        popup = ctk.CTkToplevel(self.root)
+        self.page_import_popup = popup
+        self._page_import_style = style
+        popup.title(self.t("page_import"))
+        popup.transient(self.root)
+        popup.geometry("660x530")
+        popup.minsize(560, 460)
+        popup.configure(fg_color=self.BG)
+        body = ctk.CTkFrame(popup, fg_color=self.SURFACE, corner_radius=14)
+        body.pack(fill="both", expand=True, padx=16, pady=16)
+        ctk.CTkLabel(body, text=self.t("page_import"), text_color=self.TEXT_COLOR, font=self._font(18, "bold")).pack(anchor="w", padx=16, pady=(14, 3))
+        ctk.CTkLabel(body, text=self.t("page_import_help"), text_color=self.TEXT_COLOR, font=self._font(10), wraplength=490, justify="left").pack(anchor="w", padx=16, pady=(0, 10))
+        ctk.CTkLabel(body, text=self.t("page_import_reel_label"), text_color=self.TEXT_COLOR, font=self._font(10)).pack(anchor="w", padx=16)
+        reel_entry = ctk.CTkEntry(body, height=36, font=self._font(10), fg_color=self.SURFACE_ALT, border_color=self.BORDER)
+        reel_entry.pack(fill="x", padx=16, pady=(2, 8))
+        def fill_reel_link() -> None:
+            current_url = self.url.get().strip()
+            reel_entry.delete(0, "end")
+            if instagram_shortcode(current_url):
+                reel_entry.insert(0, current_url)
+
+        fill_reel_link()
+        editor = ctk.CTkTextbox(body, height=125, fg_color=self.SURFACE_ALT, text_color=self.TEXT_COLOR, border_width=1, border_color=self.BORDER, font=self._font(10), undo=False)
+        editor.pack(fill="both", expand=True, padx=16)
+        notice = ctk.CTkLabel(body, text="", text_color=self.TEXT_COLOR, font=self._font(10), wraplength=490, justify="left")
+        notice.pack(anchor="w", padx=16, pady=(6, 2))
+        selector = ctk.CTkOptionMenu(body, values=["—"], state="disabled", font=self._font(10), dynamic_resizing=False)
+        selector.pack(fill="x", padx=16)
+        selector.set("—")
+        candidates: dict[str, str] = {}
+        scanned_reel = ""
+        pending_html: str | None = None
+
+        def reset_selection() -> None:
+            candidates.clear()
+            selector.configure(values=["—"], state="disabled")
+            selector.set("—")
+            download.configure(state="disabled")
+
+        def clear_editor() -> None:
+            nonlocal pending_html
+            pending_html = None
+            editor.configure(state="normal")
+            editor.delete("1.0", "end")
+
+        def paste_page(_event=None) -> str:
+            nonlocal pending_html
+            try:
+                data = popup.clipboard_get()
+            except TclError:
+                notice.configure(text=self.t("page_import_clipboard_empty"))
+                return "break"
+            reset_selection()
+            clear_editor()
+            if len(data) > MAX_PAGE_CHARS:
+                notice.configure(text=self.t("page_import_too_large"))
+                return "break"
+            if len(data) > 1600:
+                pending_html = data
+                editor.insert("1.0", data[:1600])
+                editor.configure(state="disabled")
+                notice.configure(text=self.t("page_import_preview", count=len(data)))
+            else:
+                editor.insert("1.0", data)
+                notice.configure(text="")
+            return "break"
+
+        def close() -> None:
+            nonlocal scanned_reel
+            clear_editor()
+            reset_selection()
+            scanned_reel = ""
+            reel_entry.delete(0, "end")
+            notice.configure(text="")
+            popup.withdraw()
+
+        def show() -> None:
+            if popup.state() == "withdrawn":
+                fill_reel_link()
+                popup.deiconify()
+                popup.after_idle(editor.focus_set)
+            popup.lift()
+
+        def scan() -> None:
+            nonlocal scanned_reel
+            scanned_reel = reel_entry.get().strip()
+            reset_selection()
+            if scanned_reel and not instagram_shortcode(scanned_reel):
+                notice.configure(text=self.t("page_import_reel_invalid"))
+                return
+            try:
+                source = pending_html if pending_html is not None else editor.get("1.0", "end-1c")
+                videos = page_videos(source, reel_url=scanned_reel)
+            except ValueError:
+                notice.configure(text=self.t("page_import_too_large"))
+                return
+            for i, url in enumerate(videos, 1):
+                parts = urlsplit(url)
+                candidates[f"{i} · {parts.hostname} / {parts.path.rsplit('/', 1)[-1][:55]}"] = url
+            if not candidates:
+                notice.configure(text=self.t("page_import_reel_none" if scanned_reel else "page_import_none"))
+                return
+            clear_editor()
+            selector.configure(values=list(candidates), state="normal")
+            selector.set(next(iter(candidates)))
+            download.configure(state="normal")
+            notice.configure(text=self.t("page_import_found", count=len(candidates)))
+
+        def start() -> None:
+            if self.busy or (self.worker and self.worker.is_alive()):
+                notice.configure(text=self.t("page_import_busy"))
+                return
+            if pending_html is not None or editor.get("1.0", "end-1c").strip() or reel_entry.get().strip() != scanned_reel:
+                scan()
+                return
+            url = candidates.get(selector.get())
+            if not url:
+                return
+            output = Path(self.output_dir.get().strip() or str(default_download_dir())).expanduser()
+            reel_media = bool(scanned_reel)
+            close()
+            self.analysis_info = None
+            self.thumbnail_bytes = None
+            self.progress.set(0)
+            self.status_text = self.t("preparing")
+            self.analysis_mode = "downloading"
+            if self.current_page == "download":
+                self._render_analysis_panel()
+            self._start_worker("download", self._page_download_worker, url, output, reel_media)
+
+        actions = ctk.CTkFrame(body, fg_color="transparent")
+        actions.pack(fill="x", padx=16, pady=12)
+        ctk.CTkButton(actions, text=self.t("page_import_paste"), command=paste_page, width=108, height=42, font=self._font(10), fg_color=self.SURFACE_ALT, hover_color=self.BORDER, text_color=self.TEXT_COLOR).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(actions, text=self.t("page_import_scan"), command=scan, width=96, height=42, font=self._font(11), fg_color=self.SURFACE_ALT, hover_color=self.BORDER, text_color=self.TEXT_COLOR).pack(side="left")
+        download = ctk.CTkButton(actions, text=self.t("page_import_download"), command=start, width=124, height=42, font=self._font(11), fg_color=self.ACCENT, hover_color=self.ACCENT_HOVER, state="disabled")
+        download.pack(side="right")
+        editor.bind("<<Paste>>", paste_page)
+        popup.bind("<Escape>", lambda _event: close())
+        popup.protocol("WM_DELETE_WINDOW", close)
+        self._show_page_import = show
+        popup.after_idle(editor.focus_set)
+
+    def _page_download_worker(self, url: str, output: Path, reel_media: bool = False) -> None:
+        try:
+            path = save_page_video(url, output, self.cancel_event.is_set, reel_media=reel_media)
+            self.events.put(("success", {"folder": str(path.parent), "title": path.stem, "items": self.t("video")}))
+        except Exception:
+            if self.cancel_event.is_set():
+                self.events.put(("cancelled", None))
+            else:
+                self.events.put(("error", self.t("page_import_failed")))
+        finally:
+            self.events.put(("done", None))
+
     def download(self) -> None:
         url = self.url.get().strip()
         if not self._valid_url(url):
@@ -1458,12 +1663,24 @@ class VideoGrabApp:
         labels.sort(key=lambda value: int(value[:-1]) if value.endswith("p") and value[:-1].isdigit() else 0, reverse=True)
         return len(formats), labels
 
+    def _extract_media(self, url: str, browser: str | None, options: dict, *, download: bool) -> dict:
+        with yt_dlp.YoutubeDL(options) as ydl:
+            login_error = None
+            if browser == "youtube_file":
+                try:
+                    attach_login(ydl.cookiejar, Path(self.settings_data.get("youtube_login_file") or ""), url)
+                except LoginFileError as exc:
+                    login_error = exc
+            try:
+                return ydl.extract_info(url, download=download)
+            except yt_dlp.utils.DownloadError as exc:
+                if login_error is not None:
+                    raise GuestFallbackError(login_error, exc) from None
+                raise
+
     def _analyze_worker(self, url: str, browser: str | None) -> None:
         try:
-            with yt_dlp.YoutubeDL(self._base_options(browser)) as ydl:
-                if browser == "youtube_file":
-                    attach_login(ydl.cookiejar, Path(self.settings_data.get("youtube_login_file") or ""), url)
-                info = ydl.extract_info(url, download=False)
+            info = self._extract_media(url, browser, self._base_options(browser), download=False)
             count, labels = self._format_summary(info)
             summary = {
                 "title": str(info.get("title") or self.t("media_unknown")),
@@ -1541,10 +1758,7 @@ class VideoGrabApp:
                 if self.cancel_event.is_set():
                     raise RuntimeError("cancelled")
                 self.events.put(("status", self.t("processing", phase=phase)))
-                with yt_dlp.YoutubeDL(options) as ydl:
-                    if browser == "youtube_file":
-                        attach_login(ydl.cookiejar, Path(self.settings_data.get("youtube_login_file") or ""), url)
-                    info = ydl.extract_info(url, download=True)
+                info = self._extract_media(url, browser, options, download=True)
                 self.events.put(("progress", ((current_job + 1) / max(job_count, 1)) * 100))
             if info is None:
                 raise RuntimeError("no media returned")
@@ -1566,6 +1780,10 @@ class VideoGrabApp:
             self.events.put(("done", None))
 
     def _friendly_error(self, exc: Exception) -> str:
+        if isinstance(exc, GuestFallbackError):
+            return self.t("youtube_guest_error", reason=self._friendly_error(exc.login_error), detail=self._friendly_error(exc.download_error))
+        if isinstance(exc, LoginFileMissingError):
+            return self.t("youtube_file_missing")
         if isinstance(exc, LoginFileError):
             return self.t("youtube_file_error")
         detail = str(exc).replace("ERROR:", "").strip()

@@ -12,6 +12,10 @@ class LoginFileError(ValueError):
     pass
 
 
+class LoginFileMissingError(LoginFileError):
+    pass
+
+
 def is_youtube(url: str) -> bool:
     try:
         parsed = urlsplit(url)
@@ -55,6 +59,8 @@ def load_login(path: Path) -> http.cookiejar.CookieJar:
         )):
             raise ValueError('No applicable login')
         return filtered
+    except FileNotFoundError:
+        raise LoginFileMissingError('The YouTube login file is no longer at the selected location.') from None
     except (OSError, ValueError, UnicodeError, http.cookies.CookieError):
         raise LoginFileError('Import a valid, unexpired YouTube Netscape login file.') from None
 

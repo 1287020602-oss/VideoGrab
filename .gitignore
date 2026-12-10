@@ -28,6 +28,7 @@
 /outputs/VideoGrab/*
 !/outputs/VideoGrab/app.py
 !/outputs/VideoGrab/iconset.py
+!/outputs/VideoGrab/page_media.py
 !/outputs/VideoGrab/youtube_login.py
 !/outputs/VideoGrab/README.txt
 !/outputs/VideoGrab/UPGRADING.txt
